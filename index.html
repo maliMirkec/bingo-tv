@@ -191,8 +191,7 @@
   </footer>
   <script>
     (function () {
-      var URL = 'https://www.lutrija.hr/hl/rezultati/bingo';
-      var GAME_ID = 7000;
+      var API = '/api/draw';
       var YELLOW_COUNT = 35;
       var STORE_KEY = 'bingo-state';
 
@@ -216,111 +215,6 @@
       var busy = false;
       var resetArmed = false;
       var resetTimer = null;
-
-      function extractObject(text, start) {
-        var depth = 0;
-        var inString = false;
-        var escaped = false;
-        for (var i = start; i < text.length; i++) {
-          var c = text.charAt(i);
-          if (inString) {
-            if (escaped) {
-              escaped = false;
-            } else if (c === '\\') {
-              escaped = true;
-            } else if (c === '"') {
-              inString = false;
-            }
-            continue;
-          }
-          if (c === '"') {
-            inString = true;
-          } else if (c === '{') {
-            depth++;
-          } else if (c === '}') {
-            depth--;
-            if (depth === 0) {
-              return text.slice(start, i + 1);
-            }
-          }
-        }
-        return null;
-      }
-
-      function collectDraws(node, out) {
-        if (!node || typeof node !== 'object') {
-          return;
-        }
-        if (Array.isArray(node)) {
-          for (var i = 0; i < node.length; i++) {
-            collectDraws(node[i], out);
-          }
-          return;
-        }
-        if (node.gameId === GAME_ID && Array.isArray(node.results) && Array.isArray(node.results[0])) {
-          out.push(node);
-        }
-        for (var key in node) {
-          if (Object.prototype.hasOwnProperty.call(node, key)) {
-            collectDraws(node[key], out);
-          }
-        }
-      }
-
-      function parseFromSettings(html) {
-        var marker = 'const settings=';
-        var at = html.indexOf(marker);
-        if (at === -1) {
-          return [];
-        }
-        var start = html.indexOf('{', at);
-        var json = extractObject(html, start);
-        if (!json) {
-          return [];
-        }
-        var out = [];
-        collectDraws(JSON.parse(json), out);
-        return out;
-      }
-
-      function parseFallback(html) {
-        var out = [];
-        var re = /"gameId":7000[,}]/g;
-        var match;
-        while ((match = re.exec(html))) {
-          var start = html.lastIndexOf('{', match.index);
-          while (start > 0) {
-            var candidate = extractObject(html, start);
-            if (candidate && candidate.length > match.index - start) {
-              try {
-                collectDraws(JSON.parse(candidate), out);
-              } catch (e) {}
-              break;
-            }
-            start = html.lastIndexOf('{', start - 1);
-          }
-        }
-        return out;
-      }
-
-      function findLatestDraw(html) {
-        var draws = [];
-        try {
-          draws = parseFromSettings(html);
-        } catch (e) {
-          draws = [];
-        }
-        if (!draws.length) {
-          draws = parseFallback(html);
-        }
-        var best = null;
-        for (var i = 0; i < draws.length; i++) {
-          if (!best || draws[i].drawTime > best.drawTime) {
-            best = draws[i];
-          }
-        }
-        return best;
-      }
 
       function formatDate(seconds) {
         var date = new Date(seconds * 1000);
@@ -516,23 +410,26 @@
         els.slots.innerHTML = '';
         els.round.textContent = 'Učitavanje…';
         els.date.textContent = '';
-        showMessage('Dohvaćam rezultate s lutrija.hr…', false);
+        showMessage('Učitavanje rezultata…', false);
         updateControls();
 
-        fetch(URL, { cache: 'no-store' })
+        fetch(API, { cache: 'no-store' })
           .then(function (res) {
-            if (!res.ok) {
-              throw new Error('HTTP ' + res.status);
-            }
-            return res.text();
+            return res.json().catch(function () {
+              return {};
+            }).then(function (data) {
+              if (!res.ok) {
+                throw new Error(data.error || 'HTTP ' + res.status);
+              }
+              return data;
+            });
           })
-          .then(function (html) {
-            var latest = findLatestDraw(html);
-            if (!latest) {
-              throw new Error('Nema podataka za Bingo 15 od 90.');
+          .then(function (data) {
+            if (!Array.isArray(data.numbers) || !data.numbers.length) {
+              throw new Error('Još nema unesenih brojeva.');
             }
-            draw = latest;
-            numbers = latest.results[0].slice();
+            draw = data;
+            numbers = data.numbers.slice();
             var saved = loadState();
             if (saved && saved.drawId === draw.drawId && saved.revealed <= numbers.length) {
               revealed = saved.revealed;
@@ -546,7 +443,7 @@
           })
           .catch(function (err) {
             els.round.textContent = 'Bingo 15 od 90';
-            showMessage('Ne mogu dohvatiti rezultate. ' + (err && err.message ? err.message : ''), true);
+            showMessage(err && err.message ? err.message : 'Ne mogu učitati rezultate.', true);
           });
       }
 

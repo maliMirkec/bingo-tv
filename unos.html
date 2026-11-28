@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bingo 15 od 90 – unos brojeva</title>
+  <style>
+    :root {
+      --bg: #10141c;
+      --panel: #1b2230;
+      --slot: #242d3f;
+      --text: #f4f6fa;
+      --muted: #9aa6bd;
+      --accent: #ffcc33;
+      --accent-text: #1a1300;
+      --focus: #4fc3ff;
+      --ball-yellow: #ffc806;
+      --ball-white: #ffffff;
+      --ball-text: #1a1300;
+      --error: #ff7a7a;
+      --ok: #7ee2a8;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.5;
+    }
+    main {
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+      display: grid;
+      gap: 1.5rem;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.75rem;
+    }
+    h2 {
+      margin: 0 0 0.75rem;
+      font-size: 1.125rem;
+    }
+    section {
+      background: var(--panel);
+      border-radius: 0.75rem;
+      padding: 1.25rem;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: 1rem;
+    }
+    label {
+      display: grid;
+      gap: 0.375rem;
+      font-weight: 600;
+    }
+    .hint,
+    #current-meta {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 0.875rem;
+    }
+    input,
+    textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--slot);
+      border: 2px solid transparent;
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      width: 100%;
+    }
+    textarea {
+      min-height: 6rem;
+      resize: vertical;
+      font-variant-numeric: tabular-nums;
+    }
+    #source {
+      min-height: 4rem;
+    }
+    input:focus,
+    textarea:focus,
+    button:focus {
+      outline: none;
+      border-color: var(--focus);
+      box-shadow: 0 0 0 2px var(--focus);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    button {
+      font: inherit;
+      font-weight: 800;
+      border: 2px solid transparent;
+      border-radius: 0.5rem;
+      padding: 0.625rem 1.25rem;
+      cursor: pointer;
+      background: var(--slot);
+      color: var(--text);
+    }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .balls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+      margin-top: 0.75rem;
+    }
+    .ball {
+      width: 2.25rem;
+      height: 2.25rem;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--ball-text);
+      background: var(--ball-white);
+    }
+    .ball.yellow {
+      background: var(--ball-yellow);
+    }
+    .ball.bad {
+      background: var(--error);
+    }
+    #form > * + * {
+      margin-top: 1rem;
+    }
+    #check {
+      margin: 0.75rem 0 0;
+    }
+    .error {
+      color: var(--error);
+    }
+    .ok {
+      color: var(--ok);
+    }
+    #status:empty {
+      display: none;
+    }
+    a {
+      color: var(--focus);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Bingo 15 od 90 – unos brojeva</h1>
+
+    <section>
+      <h2>Trenutno spremljeno</h2>
+      <div id="current">Učitavanje…</div>
+      <div id="current-meta"></div>
+      <div id="current-balls" class="balls"></div>
+    </section>
+
+    <section>
+      <h2>Zalijepi izvor stranice</h2>
+      <label for="source">
+        <span class="hint">Otvori lutrija.hr, riješi captchu, pa zalijepi izvor stranice (Cmd+Option+U, zatim Cmd+A i Cmd+C). Polja ispod popunit će se sama.</span>
+      </label>
+      <textarea id="source" spellcheck="false"></textarea>
+    </section>
+
+    <section>
+      <h2>Novo kolo</h2>
+      <form id="form" novalidate>
+        <div class="row">
+          <label>Kolo
+            <input id="drawNumber" type="number" min="1" step="1" inputmode="numeric" required>
+          </label>
+          <label>Datum i vrijeme
+            <input id="drawTime" type="datetime-local" required>
+          </label>
+          <label>PIN
+            <input id="pin" type="password" autocomplete="current-password" required>
+          </label>
+        </div>
+        <label for="numbers">Brojevi redom izvlačenja
+          <span class="hint">Odvoji razmakom, zarezom ili novim redom. Prvih 35 je žuto.</span>
+        </label>
+        <textarea id="numbers" spellcheck="false" inputmode="numeric"></textarea>
+        <div id="preview" class="balls"></div>
+        <p id="check" class="hint"></p>
+        <div class="actions">
+          <button id="save" class="primary" type="submit">Spremi</button>
+          <button id="fetch" type="button">Dohvati s lutrija.hr</button>
+        </div>
+        <p id="status" role="status"></p>
+      </form>
+    </section>
+
+    <p><a href="/">Otvori prikaz</a></p>
+  </main>
+
+  <script type="module">
+    import { findLatestDraw, toDraw, parseNumbers, checkDraw } from '/js/parse.js';
+
+    var YELLOW_COUNT = 35;
+    var PIN_KEY = 'bingo-pin';
+
+    var els = {
+      current: document.getElementById('current'),
+      currentMeta: document.getElementById('current-meta'),
+      currentBalls: document.getElementById('current-balls'),
+      source: document.getElementById('source'),
+      form: document.getElementById('form'),
+      drawNumber: document.getElementById('drawNumber'),
+      drawTime: document.getElementById('drawTime'),
+      pin: document.getElementById('pin'),
+      numbers: document.getElementById('numbers'),
+      preview: document.getElementById('preview'),
+      check: document.getElementById('check'),
+      save: document.getElementById('save'),
+      fetch: document.getElementById('fetch'),
+      status: document.getElementById('status')
+    };
+
+    function pad(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function toLocalInput(seconds) {
+      var d = new Date(seconds * 1000);
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+        'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    function fromLocalInput(value) {
+      var t = new Date(value).getTime();
+      return Number.isFinite(t) ? Math.floor(t / 1000) : NaN;
+    }
+
+    function formatDate(seconds) {
+      return new Intl.DateTimeFormat('hr-HR', {
+        dateStyle: 'full',
+        timeStyle: 'short',
+        timeZone: 'Europe/Zagreb'
+      }).format(new Date(seconds * 1000));
+    }
+
+    function renderBalls(container, list) {
+      container.innerHTML = '';
+      var seen = {};
+      list.forEach(function (n, i) {
+        var ball = document.createElement('span');
+        var bad = !Number.isInteger(n) || n < 1 || n > 90 || seen[n];
+        seen[n] = true;
+        ball.className = 'ball' + (bad ? ' bad' : i < YELLOW_COUNT ? ' yellow' : '');
+        ball.textContent = Number.isNaN(n) ? '?' : n;
+        container.appendChild(ball);
+      });
+    }
+
+    function readForm() {
+      return {
+        drawNumber: els.drawNumber.value,
+        drawTime: fromLocalInput(els.drawTime.value),
+        numbers: parseNumbers(els.numbers.value)
+      };
+    }
+
+    function updateCheck() {
+      var input = readForm();
+      renderBalls(els.preview, input.numbers);
+      var result = checkDraw(input);
+      if (!els.numbers.value.trim() && !els.drawNumber.value) {
+        els.check.className = 'hint';
+        els.check.textContent = '';
+        return result;
+      }
+      if (result.errors.length) {
+        els.check.className = 'error';
+        els.check.textContent = result.errors.join(' ');
+      } else {
+        els.check.className = 'ok';
+        els.check.textContent = input.numbers.length + ' brojeva, sve u redu.';
+      }
+      return result;
+    }
+
+    function setStatus(text, ok) {
+      els.status.className = ok ? 'ok' : 'error';
+      els.status.textContent = text;
+    }
+
+    function showCurrent(data) {
+      if (!data) {
+        els.current.textContent = 'Još nema unesenih brojeva.';
+        els.currentMeta.textContent = '';
+        els.currentBalls.innerHTML = '';
+        return;
+      }
+      els.current.textContent = 'Kolo ' + data.drawNumber + ', ' + formatDate(data.drawTime);
+      els.currentMeta.textContent = (data.source === 'lutrija' ? 'Dohvaćeno s lutrija.hr' : 'Uneseno ručno') +
+        ', spremljeno ' + formatDate(data.savedAt) + '. Brojeva: ' + data.numbers.length + '.';
+      renderBalls(els.currentBalls, data.numbers);
+    }
+
+    function fillForm(draw) {
+      els.drawNumber.value = draw.drawNumber;
+      els.drawTime.value = toLocalInput(draw.drawTime);
+      els.numbers.value = draw.numbers.join(' ');
+      updateCheck();
+    }
+
+    async function request(url, options) {
+      var res = await fetch(url, Object.assign({ cache: 'no-store' }, options));
+      var data = await res.json().catch(function () {
+        return {};
+      });
+      if (!res.ok) {
+        var err = new Error(data.error || 'HTTP ' + res.status);
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    async function loadCurrent() {
+      try {
+        showCurrent(await request('/api/draw'));
+      } catch (err) {
+        if (err.status === 404) {
+          showCurrent(null);
+        } else {
+          els.current.textContent = 'Ne mogu učitati: ' + err.message;
+        }
+      }
+    }
+
+    function pinHeaders() {
+      var pin = els.pin.value.trim();
+      localStorage.setItem(PIN_KEY, pin);
+      return { 'content-type': 'application/json', 'x-bingo-pin': pin };
+    }
+
+    function busy(on) {
+      els.save.disabled = on;
+      els.fetch.disabled = on;
+    }
+
+    els.source.addEventListener('input', function () {
+      var html = els.source.value;
+      if (!html.trim()) {
+        return;
+      }
+      var node = findLatestDraw(html);
+      if (!node) {
+        setStatus('U zalijepljenom tekstu nema rezultata za Bingo 15 od 90.', false);
+        return;
+      }
+      fillForm(toDraw(node));
+      setStatus('Polja su popunjena iz izvora stranice. Provjeri i spremi.', true);
+    });
+
+    els.numbers.addEventListener('input', updateCheck);
+    els.drawNumber.addEventListener('input', updateCheck);
+    els.drawTime.addEventListener('input', updateCheck);
+
+    els.form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var result = updateCheck();
+      if (result.errors.length) {
+        setStatus('Ispravi greške prije spremanja.', false);
+        return;
+      }
+      if (!els.pin.value.trim()) {
+        setStatus('Upiši PIN.', false);
+        els.pin.focus();
+        return;
+      }
+      busy(true);
+      try {
+        var data = await request('/api/draw', {
+          method: 'POST',
+          headers: pinHeaders(),
+          body: JSON.stringify(result.draw)
+        });
+        showCurrent(data);
+        setStatus('Spremljeno. Prikaz će pokazati kolo ' + data.drawNumber + ' nakon osvježavanja.', true);
+      } catch (err) {
+        setStatus(err.message, false);
+      }
+      busy(false);
+    });
+
+    els.fetch.addEventListener('click', async function () {
+      if (!els.pin.value.trim()) {
+        setStatus('Upiši PIN.', false);
+        els.pin.focus();
+        return;
+      }
+      busy(true);
+      setStatus('Dohvaćam s lutrija.hr…', true);
+      try {
+        var data = await request('/api/fetch-draw', { method: 'POST', headers: pinHeaders() });
+        showCurrent(data);
+        fillForm(data);
+        setStatus('Dohvaćeno i spremljeno kolo ' + data.drawNumber + '.', true);
+      } catch (err) {
+        setStatus(err.message, false);
+      }
+      busy(false);
+    });
+
+    els.pin.value = localStorage.getItem(PIN_KEY) || '';
+    loadCurrent();
+  </script>
+</body>
+</html>
